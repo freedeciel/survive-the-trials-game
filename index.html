@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vào phá án</title>
+<style>
+body{margin:0;background:#14213d;color:#fff;font:19px system-ui,sans-serif;text-align:center;padding:16px}
+input,button{box-sizing:border-box;width:100%;font:700 19px system-ui;padding:16px;margin:6px 0;border:0;border-radius:10px}
+button{background:#ffd166;color:#14213d;cursor:pointer}
+#msg{margin:20px 0}
+</style>
+<div id="join"><input id="name" maxlength="20" placeholder="Tên của bạn"><button id="go">Vào phòng</button></div>
+<div id="msg">Nhập tên để tham gia.</div>
+<div id="opts"></div>
+<script type="module">
+import config from "./config.js";
+const $=id=>document.getElementById(id);
+if(!config.apiKey){ $("msg").textContent="Chưa dán cấu hình Firebase vào config.js."; throw new Error("no config"); }
+const V="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
+const [app,auth,F]=await Promise.all([import(V+"app.js"),import(V+"auth.js"),import(V+"database.js")]);
+const a=app.initializeApp(config), db=F.getDatabase(a);
+const uid=(await auth.signInAnonymously(auth.getAuth(a))).user.uid;
+const R=p=>F.ref(db,"room/"+p);
+let joined=false, state={phase:"lobby"}, trap=null, picked={};
+
+function render(){
+  $("opts").replaceChildren();
+  if(!joined) return;
+  $("join").style.display="none";
+  const role=trap?(trap==="Vào trễ"?"Bạn vào trễ. ":`Bạn đã dính bẫy ${trap.toLowerCase()}. `)+"Giờ bạn là bồi thẩm đoàn. ":"";
+  let text="Nhìn lên màn chiếu, quan sát hành vi và lời khai.";
+  if(state.phase==="lobby") text="Đã vào phòng. Chờ bắt đầu.";
+  if(state.phase==="result") text=trap?"":"Bạn đã qua cửa!";
+  if(state.phase==="end") text=trap?"Vụ án đã khép lại.":"Bạn đã phá án thành công!";
+  if(state.phase==="answer"){
+    const i=state.i;
+    text=picked[i]?"Đã gửi đáp án.":state.q;
+    if(!picked[i]) state.opts.forEach((t,k)=>{
+      const b=document.createElement("button");
+      b.textContent="ABCD"[k]+". "+t;
+      b.onclick=async()=>{
+        picked[i]=true; render();
+        try{ await F.set(R(`answers/${i}/${uid}`),{c:k,t:F.serverTimestamp()}); }
+        catch{ $("msg").textContent="Không gửi được, hoặc bạn đã trả lời câu này."; }
+      };
+      $("opts").append(b);
+    });
+  }
+  $("msg").textContent=role+text;
+}
+
+$("go").onclick=async()=>{
+  const name=$("name").value.trim(); if(!name) return;
+  await F.set(R("players/"+uid),{name}); joined=true; render();
+};
+F.onValue(R("players/"+uid),s=>{ joined=s.exists(); render(); });
+F.onValue(R("state"),s=>{ state=s.val()||{phase:"lobby"}; if(state.phase==="lobby") picked={}; render(); });
+F.onValue(R("out/"+uid),s=>{ trap=s.val(); if(trap) navigator.vibrate?.(500); render(); });
+</script>
+</html>

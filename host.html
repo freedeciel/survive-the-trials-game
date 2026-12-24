@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>8 Cánh Cửa Sự Thật</title>
+<style>
+body{margin:0;background:#14213d;color:#fff;font:18px system-ui,sans-serif;text-align:center}
+main{max-width:980px;margin:auto;padding:12px}
+h1{font:700 28px Georgia,serif;color:#ffd166;margin:6px}
+svg{width:100%;border:6px solid #ffd166;border-radius:90px 90px 8px 8px}
+svg text{font:700 16px system-ui;text-anchor:middle;fill:#fff;stroke:#000;stroke-width:3px;paint-order:stroke}
+#say{font-size:22px;min-height:54px;margin:8px}
+#opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#opts div{background:#2b3a63;padding:10px;border-radius:8px}
+#opts .ok{background:#1b7f4b}
+button{font:700 18px system-ui;padding:10px 24px;margin:8px;border:0;border-radius:8px;background:#ffd166;color:#14213d;cursor:pointer}
+#clues{color:#ffd166;text-align:left;margin:8px}
+#qr{display:inline-block;background:#fff;padding:8px}
+#qr:empty{display:none}
+</style>
+<main>
+<h1 id="title">8 Cánh Cửa Sự Thật</h1>
+<svg id="stage" viewBox="0 0 800 340">
+  <rect id="sky" width="800" height="340" fill="#1d2d50"/>
+  <rect y="270" width="800" height="70" fill="#3d4451"/>
+  <path d="M0 312H800" stroke="#eee" stroke-width="4" stroke-dasharray="40 30"/>
+</svg>
+<div id="say">Quét mã để vào phòng, rồi bấm “Tiếp”.</div>
+<div id="opts"></div>
+<div id="clues"></div>
+<div id="info"></div>
+<button id="next">Tiếp</button><button id="replay">Xem lại cảnh</button><button id="reset">Ván mới</button><br>
+<div id="qr"></div><p id="uid"></p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script type="module">
+import config from "./config.js";
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg", stage = $("stage");
+
+// ---------- Vẽ nhân vật, đồ vật ----------
+function make(inner){ const g=document.createElementNS(NS,"g"); g.innerHTML=inner; g.style.display="none"; stage.append(g); return g; }
+const person=(color,name)=>make(`<circle cy="-66" r="15" fill="#f2c29b"/><path d="M-14-50H14L10-22H-10Z" fill="${color}"/><path d="M-7-22L-11 0M7-22L11 0M-13-46L-24-26M13-46L24-26" stroke="${color}" stroke-width="7" stroke-linecap="round"/><text y="-88">${name}</text>`);
+const bike=x=>`<g transform="translate(${x})" fill="none" stroke="#9ad1d4" stroke-width="5"><circle cx="-22" cy="-12" r="12"/><circle cx="22" cy="-12" r="12"/><path d="M-22-12L-5-32H15L22-12M10-32L16-46"/></g>`;
+const el={
+  shop:make(`<rect x="600" y="110" width="180" height="160" fill="#8d5a3b"/><rect x="590" y="100" width="200" height="30" fill="#c0392b"/><rect x="660" y="180" width="55" height="90" fill="#ffd166"/><text x="690" y="121">QUÁN NƯỚC</text>`),
+  sign:make(`<path d="M250 270V170" stroke="#ccc" stroke-width="6"/><circle cx="250" cy="150" r="24" fill="#2255cc" stroke="#d22" stroke-width="7"/><path d="M235 135L265 165" stroke="#d22" stroke-width="6"/><text x="250" y="115">Cấm đỗ</text>`),
+  bikes:make(bike(250)+bike(350)),
+  car:make(`<path d="M-45-45L-25-75H30L55-45Z" fill="#9ec9ff"/><rect x="-75" y="-48" width="150" height="34" rx="12" fill="#e63946"/><circle cx="-42" cy="-12" r="15" fill="#111" stroke="#ccc" stroke-width="4"/><circle cx="42" cy="-12" r="15" fill="#111" stroke="#ccc" stroke-width="4"/><circle cx="72" cy="-34" r="6" fill="#ffe66d"/><text y="-84">Xe của A</text>`),
+  A:person("#e76f51","A"), B:person("#48cae4","B"),
+  hx:person("#90be6d","Hàng xóm"), me:person("#c77dff","Mẹ A"), ct:person("#adb5bd","Công tố viên"),
+  water:make(`<path d="M-8-20H8L6 0H-6Z" fill="#8ecae6"/><text y="-28">Nước lọc</text>`)
+};
+
+// ---------- 9 cảnh và câu hỏi ----------
+// Mỗi mốc: [x, y, góc xoay]. Các mốc trong một cảnh chạy cùng nhịp.
+const Q=[
+{c:"Xe của A đã đỗ chờ trước quán 20 phút.",trap:"Lửa",a:1,say:"Hàng xóm: “Thằng A vốn hay gây sự, cứ bắt tù là đúng!”",
+ m:{A:[[500,300]],hx:[[60,300],[250,300],[330,300]]},q:"Kết luận nào đúng?",
+ o:["Đúng, vì A có tiếng xấu","Chỉ buộc tội khi A phạm tội được Bộ luật Hình sự quy định","Đúng, vì dân yêu cầu","Đúng nếu nhiều người cùng khai"]},
+{c:"Tin nhắn: A nhiều lần đòi B trả nợ.",trap:"Nước",a:2,say:"Camera: A không cài dây an toàn, đỗ ở biển cấm đỗ, rồi lao xe vào B.",
+ m:{sign:[[0,0]],car:[[-90,300],[250,300],[250,300],[485,300]],B:[[580,300],[580,300],[580,300],[640,300,90]]},q:"Hành vi nào là tội phạm?",
+ o:["Không cài dây an toàn","Đỗ xe ở nơi cấm","Lao xe làm chết B","Cả ba hành vi"]},
+{c:"Chủ quán: A chỉ uống nước lọc.",trap:"Sét",a:0,say:"A khai: “Tôi say, không biết gì.” Hồ sơ: A 25 tuổi, tâm thần bình thường.",
+ m:{shop:[[0,0]],A:[[120,300],[360,300],[590,300]],water:[[630,240]]},q:"Kết luận đúng về A?",
+ o:["Đủ điều kiện làm chủ thể của tội phạm","Không có năng lực trách nhiệm hình sự","Được miễn vì say","Chưa đủ tuổi"]},
+{c:"Hiện trường không có vết phanh.",trap:"Sàn sập",a:3,say:"A khai: “Tôi chỉ định dọa, làm hỏng đồ thôi.”",
+ m:{bikes:[[0,0]],car:[[-90,300],[150,265,-4],[430,295,4],[540,300]],B:[[640,300],[640,300],[640,300],[690,300,90]]},q:"Khách thể bị xâm phạm là gì?",
+ o:["Quyền sở hữu xe máy","Trật tự nơi công cộng","Chiếc ô tô","Quyền sống của B"]},
+{c:"Camera: A lùi xe rồi tăng ga tông tiếp.",trap:"Khói",a:1,say:"Giám định: B chết do chấn thương từ cú tông.",
+ m:{shop:[[0,0]],car:[[60,300],[430,300],[250,300],[500,300]],B:[[520,300],[545,300,90],[545,300,90],[590,300,90]]},q:"Chuỗi hành vi, hậu quả, nhân quả nào đúng?",
+ o:["B nợ tiền, A giận, B chết","A tông xe, B chấn thương, B chết","A uống nước, A lái xe, B chết","A đỗ xe, B bước ra, B chết"]},
+{c:"Nhân chứng nghe A dọa: “Không trả thì đừng trách”.",trap:"Tia laze",a:2,say:"Camera: B chạy hướng nào, A bẻ lái theo hướng đó, không phanh. A khai: “Tôi đạp nhầm chân ga.”",
+ m:{car:[[0,300],[250,300],[430,268,-9],[600,250,0]],B:[[380,300],[520,270],[640,250],[700,250,90]]},q:"Lỗi của A là gì?",
+ o:["Vô ý do cẩu thả","Vô ý do quá tự tin","Cố ý trực tiếp","Cố ý gián tiếp"]},
+{c:"Ghi âm: A nhờ bạn khai hộ là xe hỏng phanh.",trap:"Cửa sập",a:3,say:"Mẹ A: “Con tôi là con giám đốc, xin châm chước!”",court:1,
+ m:{A:[[200,300]],me:[[760,300],[520,300],[460,300]],ct:[[620,300]]},q:"Cách xử lý đúng?",
+ o:["Giảm nhẹ vì gia thế","Cho nộp tiền thay truy cứu","Xử nặng hơn vì nhà giàu","Gia thế không làm thay đổi trách nhiệm"]},
+{c:"Kiểm định: phanh và chân ga của xe hoạt động bình thường.",trap:"Còng điện",a:2,say:"Giả sử công tố viên đề nghị truy tố A theo khung 7–15 năm tù.",court:1,
+ m:{A:[[220,300]],ct:[[700,300],[520,300]]},q:"Đây là loại tội phạm nào?",
+ o:["Ít nghiêm trọng","Nghiêm trọng","Rất nghiêm trọng","Đặc biệt nghiêm trọng"]},
+{trap:"Ngục tối",a:0,say:"Cửa cuối: A vẫn khai “tôi chỉ lỡ chân”. Hãy kết luận vụ án.",court:1,
+ m:{A:[[300,300]],ct:[[560,300]],B:[[120,300]]},q:"A phạm tội nào?",
+ o:["Giết người (Điều 123)","Vi phạm quy định giao thông (Điều 260)","Vô ý làm chết người (Điều 128)","Không phạm tội, do sự kiện bất ngờ"]}
+];
+
+function play(s){
+  Object.values(el).forEach(g=>{g.getAnimations().forEach(x=>x.cancel());g.style.display="none";});
+  $("sky").setAttribute("fill",s.court?"#6b4f3a":"#1d2d50");
+  for(const [k,p] of Object.entries(s.m)){
+    const f=p.map(([x,y,r=0])=>({transform:`translate(${x}px,${y}px) rotate(${r}deg)`}));
+    el[k].style.display="";
+    el[k].animate(f.length>1?f:[f[0],f[0]],{duration:4500,fill:"forwards",easing:"linear"});
+  }
+}
+
+// ---------- Kết nối Firebase (bỏ trống config = chơi thử) ----------
+let db,F,i=-1,phase="lobby",timer,players={},out={},total={},busy=false,roster,score={};
+if(config.apiKey){
+  const V="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
+  const [app,auth,d]=await Promise.all([import(V+"app.js"),import(V+"auth.js"),import(V+"database.js")]);
+  F=d; const a=app.initializeApp(config); db=d.getDatabase(a);
+  const {user}=await auth.signInAnonymously(auth.getAuth(a));
+  $("uid").textContent="HOST_UID: "+user.uid;
+  new QRCode($("qr"),{text:new URL("index.html",location.href).href,width:170,height:170});
+  d.onValue(d.ref(db,"room/players"),s=>{players=s.val()||{};count();});
+}
+const R=p=>F.ref(db,"room/"+p);
+const send=(extra={})=>db&&F.set(R("state"),{i,phase,...extra});
+const alive=()=>Object.keys(players).filter(u=>!(u in out));
+function count(){ $("info").textContent=db?`Người chơi: ${Object.keys(players).length}. Còn sống: ${alive().length}`:"Chế độ chơi thử"; }
+count();
+
+function options(s,ok){
+  $("opts").replaceChildren(...s.o.map((t,k)=>{const d=document.createElement("div");d.textContent="ABCD"[k]+". "+t;if(ok&&k===s.a)d.className="ok";return d;}));
+}
+
+async function grade(){
+  clearInterval(timer); phase="result"; const s=Q[i];
+  if(db){
+    const start=(await F.get(R("state/start"))).val();
+    const ans=(await F.get(R("answers/"+i))).val()||{};
+    for(const u in players){
+      const right=ans[u]?.c===s.a;
+      if(right) score[u]=(score[u]||0)+1;
+      if(u in out) continue;
+      if(!roster.has(u)){ out[u]=i; await F.set(R("out/"+u),"Vào trễ"); continue; }
+      if(right) total[u]=(total[u]||0)+ans[u].t-start;
+      else { out[u]=i; await F.set(R("out/"+u),s.trap); }
+    }
+  }
+  await send(); options(s,true); count();
+  if(s.c){ const p=document.createElement("div"); p.textContent=`🔎 Manh mối ${i+1}: ${s.c}`; $("clues").append(p); }
+  $("say").textContent=`Đáp án ${"ABCD"[s.a]}. Ai sai dính bẫy ${s.trap.toLowerCase()}!`;
+}
+
+async function next(){
+  const s=Q[i];
+  if(phase==="watch"){
+    phase="answer"; if(i===0) roster=new Set(Object.keys(players)); await send({q:s.q,opts:s.o,start:db?F.serverTimestamp():0});
+    options(s); let t=30;
+    $("say").textContent=`${s.q} (${t} giây)`;
+    timer=setInterval(()=>{$("say").textContent=`${s.q} (${--t} giây)`;if(t<=0)run(grade);},1000);
+  } else if(phase==="answer"){ await grade(); }
+  else if(i<Q.length-1){
+    i++; phase="watch"; await send();
+    $("title").textContent=(i<8?`Cửa ${i+1}`:"Cửa cuối")+`: bẫy ${Q[i].trap.toLowerCase()}`;
+    $("say").textContent=Q[i].say; $("opts").replaceChildren(); $("qr").style.display="none"; play(Q[i]);
+  } else {
+    phase="end"; await send();
+    const win=alive().sort((a,b)=>total[a]-total[b]).map(u=>players[u].name);
+    $("title").textContent="Phá án xong";
+    $("say").textContent=!db?"Hết lượt chơi thử.":win.length?`Quán quân: ${win[0]}. Cùng phá án: ${win.join(", ")}`:"Không ai thoát được cả 9 cửa.";
+    const jury=Object.keys(out).filter(u=>players[u]).sort((a,b)=>(score[b]||0)-(score[a]||0))[0];
+    if(jury) $("say").textContent+=` | Bồi thẩm giỏi nhất: ${players[jury].name} (${score[jury]||0} câu đúng)`;
+  }
+}
+async function run(fn){ if(busy)return; busy=true; try{await fn();}catch(e){$("say").textContent="Lỗi: "+e.message;} busy=false; }
+$("next").onclick=()=>run(next);
+$("replay").onclick=()=>i>=0&&play(Q[i]);
+$("reset").onclick=()=>run(async()=>{
+  if(db){ await F.remove(R("out")); await F.remove(R("answers")); await F.set(R("state"),{i:-1,phase:"lobby"}); }
+  location.reload();
+});
+</script>
+</html>
